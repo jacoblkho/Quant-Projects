@@ -1,0 +1,216 @@
+import React, { useState, useEffect } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+
+const BlackScholesCalculator = () => {
+  const [S, setS] = useState(45);
+  const [K, setK] = useState(40);
+  const [T, setT] = useState(2);
+  const [r, setR] = useState(0.1);
+  const [vol, setVol] = useState(0.1);
+
+  // Standard normal CDF approximation
+  const normCdf = (x) => {
+    const t = 1 / (1 + 0.2316419 * Math.abs(x));
+    const d = 0.3989423 * Math.exp(-x * x / 2);
+    const prob = d * t * (0.3193815 + t * (-0.3565638 + t * (1.781478 + t * (-1.821256 + t * 1.330274))));
+    return x > 0 ? 1 - prob : prob;
+  };
+
+  const calculateOptions = () => {
+    const d1 = (Math.log(S / K) + (r + 0.5 * vol ** 2) * T) / (vol * Math.sqrt(T));
+    const d2 = d1 - vol * Math.sqrt(T);
+    
+    const C = S * normCdf(d1) - K * Math.exp(-r * T) * normCdf(d2);
+    const P = K * Math.exp(-r * T) * normCdf(-d2) - S * normCdf(-d1);
+    
+    return { d1, d2, C, P };
+  };
+
+  const { d1, d2, C, P } = calculateOptions();
+
+  // Generate data for price sensitivity chart
+  const generateChartData = () => {
+    const data = [];
+    for (let price = Math.max(K * 0.5, 10); price <= K * 1.5; price += (K * 1.5 - K * 0.5) / 50) {
+      const d1_temp = (Math.log(price / K) + (r + 0.5 * vol ** 2) * T) / (vol * Math.sqrt(T));
+      const d2_temp = d1_temp - vol * Math.sqrt(T);
+      const call = price * normCdf(d1_temp) - K * Math.exp(-r * T) * normCdf(d2_temp);
+      const put = K * Math.exp(-r * T) * normCdf(-d2_temp) - price * normCdf(-d1_temp);
+      
+      data.push({
+        price: price.toFixed(2),
+        call: call.toFixed(2),
+        put: put.toFixed(2)
+      });
+    }
+    return data;
+  };
+
+  const chartData = generateChartData();
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 p-8">
+      <div className="max-w-7xl mx-auto">
+        <h1 className="text-4xl font-bold text-white mb-8 text-center">
+          Black-Scholes Option Pricing Model
+        </h1>
+        
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+          {/* Input Controls */}
+          <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+            <h2 className="text-2xl font-semibold text-white mb-6">Parameters</h2>
+            
+            <div className="space-y-6">
+              <div>
+                <label className="flex justify-between text-white mb-2">
+                  <span>Current Asset Price (S)</span>
+                  <span className="font-mono">${S}</span>
+                </label>
+                <input
+                  type="range"
+                  min="10"
+                  max="100"
+                  step="1"
+                  value={S}
+                  onChange={(e) => setS(Number(e.target.value))}
+                  className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="flex justify-between text-white mb-2">
+                  <span>Strike Price (K)</span>
+                  <span className="font-mono">${K}</span>
+                </label>
+                <input
+                  type="range"
+                  min="10"
+                  max="100"
+                  step="1"
+                  value={K}
+                  onChange={(e) => setK(Number(e.target.value))}
+                  className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="flex justify-between text-white mb-2">
+                  <span>Time to Expiration (T) - Years</span>
+                  <span className="font-mono">{T.toFixed(2)}</span>
+                </label>
+                <input
+                  type="range"
+                  min="0.1"
+                  max="5"
+                  step="0.1"
+                  value={T}
+                  onChange={(e) => setT(Number(e.target.value))}
+                  className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="flex justify-between text-white mb-2">
+                  <span>Risk-Free Rate (r)</span>
+                  <span className="font-mono">{(r * 100).toFixed(1)}%</span>
+                </label>
+                <input
+                  type="range"
+                  min="0"
+                  max="0.2"
+                  step="0.01"
+                  value={r}
+                  onChange={(e) => setR(Number(e.target.value))}
+                  className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
+
+              <div>
+                <label className="flex justify-between text-white mb-2">
+                  <span>Volatility (σ)</span>
+                  <span className="font-mono">{(vol * 100).toFixed(1)}%</span>
+                </label>
+                <input
+                  type="range"
+                  min="0.05"
+                  max="1"
+                  step="0.05"
+                  value={vol}
+                  onChange={(e) => setVol(Number(e.target.value))}
+                  className="w-full h-2 bg-blue-200 rounded-lg appearance-none cursor-pointer"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Results */}
+          <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+            <h2 className="text-2xl font-semibold text-white mb-6">Results</h2>
+            
+            <div className="space-y-4">
+              <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                <div className="text-blue-300 text-sm mb-1">d₁ Value</div>
+                <div className="text-white text-3xl font-mono">{d1.toFixed(4)}</div>
+              </div>
+
+              <div className="bg-white/5 rounded-lg p-4 border border-white/10">
+                <div className="text-blue-300 text-sm mb-1">d₂ Value</div>
+                <div className="text-white text-3xl font-mono">{d2.toFixed(4)}</div>
+              </div>
+
+              <div className="bg-green-500/20 rounded-lg p-4 border border-green-400/30">
+                <div className="text-green-300 text-sm mb-1">Call Option Price</div>
+                <div className="text-white text-3xl font-mono">${C.toFixed(2)}</div>
+              </div>
+
+              <div className="bg-red-500/20 rounded-lg p-4 border border-red-400/30">
+                <div className="text-red-300 text-sm mb-1">Put Option Price</div>
+                <div className="text-white text-3xl font-mono">${P.toFixed(2)}</div>
+              </div>
+
+              <div className="bg-white/5 rounded-lg p-4 border border-white/10 text-sm">
+                <div className="text-blue-300 mb-2">Put-Call Parity Check</div>
+                <div className="text-white font-mono">
+                  C - P = S - K·e⁻ʳᵀ
+                </div>
+                <div className="text-white font-mono mt-1">
+                  {(C - P).toFixed(2)} ≈ {(S - K * Math.exp(-r * T)).toFixed(2)}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Chart */}
+        <div className="bg-white/10 backdrop-blur-lg rounded-xl p-6 border border-white/20">
+          <h2 className="text-2xl font-semibold text-white mb-4">Option Price vs Asset Price</h2>
+          <ResponsiveContainer width="100%" height={400}>
+            <LineChart data={chartData}>
+              <CartesianGrid strokeDasharray="3 3" stroke="#ffffff20" />
+              <XAxis 
+                dataKey="price" 
+                label={{ value: 'Asset Price ($)', position: 'insideBottom', offset: -5, fill: '#fff' }}
+                stroke="#fff"
+                tick={{ fill: '#fff' }}
+              />
+              <YAxis 
+                label={{ value: 'Option Price ($)', angle: -90, position: 'insideLeft', fill: '#fff' }}
+                stroke="#fff"
+                tick={{ fill: '#fff' }}
+              />
+              <Tooltip 
+                contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569', borderRadius: '8px' }}
+                labelStyle={{ color: '#fff' }}
+              />
+              <Legend wrapperStyle={{ color: '#fff' }} />
+              <Line type="monotone" dataKey="call" stroke="#10b981" strokeWidth={2} name="Call Option" dot={false} />
+              <Line type="monotone" dataKey="put" stroke="#ef4444" strokeWidth={2} name="Put Option" dot={false} />
+            </LineChart>
+          </ResponsiveContainer>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default BlackScholesCalculator;
